@@ -1,0 +1,61 @@
+%% --- Archivo: lime_analysis_main_1mg.m ---
+%
+% SCRIPT PRINCIPAL PARA EL ANÁLISIS DE INTERPRETABILIDAD (LIME)
+% para el "Sistema 3" (MPC de 1-MG).
+%
+%--------------------------------------------------------------------------
+close all; 
+clear; 
+clc;
+
+% --- Configuración del Análisis ---
+% K_GLOBAL_TARGET: El instante 'k' de la simulación (1-based, 60s)
+% Debe ser un múltiplo de 1800 (30 min) para coincidir con una decisión del MPC.
+K_GLOBAL_TARGET = 3601; % k=3601 es el paso 120 del MPC (30*120 + 1)
+NUM_EXECUTIONS = 5;     % Número de ejecuciones para el análisis de estabilidad
+% ----------------------------------
+
+fprintf('--- INICIANDO ANÁLISIS DE INTERPRETABILIDAD (LIME 1-MG) ---\n');
+addpath(genpath(pwd)); % Asegura que todas las sub-funciones estén visibles
+
+%% --- PASO 1: Reconstruir el estado del sistema en K_GLOBAL_TARGET ---
+fprintf('--- PASO 1: Reconstruyendo estado del sistema para K = %d ---\n', K_GLOBAL_TARGET);
+[estado, params] = reconstruct_state_matlab_1mg(K_GLOBAL_TARGET);
+
+fprintf('Estado reconstruido:\n');
+fprintf('  SoC: %.2f [%%]\n', estado.X_original(1) * 100);
+fprintf('  V_tank: %.0f L\n', estado.X_original(2));
+fprintf('  V_aq: %.0f L\n', estado.X_original(3));
+fprintf('  P_dem_forecast: %.2f kW\n', estado.X_original(4));
+fprintf('  P_gen_forecast: %.2f kW\n', estado.X_original(5));
+fprintf('  Q_dem_forecast: %.2f L/s\n', estado.X_original(6));
+fprintf('Decisión real de bombeo (Q_p): %.4f [L/s]\n', estado.Q_p_real);
+
+%% --- PASO 2: Compilar el Controlador MPC ---
+fprintf('\n--- PASO 2: Compilando el controlador MPC (YALMIP 1-MG) ---\n');
+% Cargamos los parámetros de simulación (1-MG)
+mg = params.mg; 
+
+% Compilamos el controlador MPC (versión 1-MG)
+controller_obj = get_compiled_mpc_controller_1mg(mg);
+fprintf('Controlador 1-MG compilado y listo en memoria.\n');
+
+%% --- PASO 3: Ejecutar el análisis de estabilidad LIME ---
+fprintf('\n--- PASO 3: Ejecutando LIME %d veces para análisis de estabilidad ---\n', NUM_EXECUTIONS);
+tic; % Iniciar temporizador
+[all_explanations, feature_names] = calculate_lime_stability( ...
+    estado, ...
+    controller_obj, ...
+    params, ...
+    NUM_EXECUTIONS ...
+);
+total_time = toc;
+fprintf('\nAnálisis LIME completado. Tiempo total: %.2f segundos.\n', total_time);
+
+%% --- PASO 4: Generar gráficos de estabilidad y ranking ---
+fprintf('\n--- PASO 4: Generando gráficos de estabilidad y ranking ---\n');
+
+% Usamos el plotter genérico del Sistema 1
+plot_stability_results(all_explanations, feature_names, NUM_EXECUTIONS);
+
+fprintf('\n--- ANÁLISIS 1-MG COMPLETO. Gráficos guardados en "Graficos_LIME" ---\n');
