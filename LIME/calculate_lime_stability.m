@@ -19,8 +19,8 @@ function [all_explanations, feature_names] = calculate_lime_stability(estado, co
     % Parámetros de LIME
     alpha = 3.0;
     strength = 0.2;
-    num_synthetic_samples = 200; % Muestras para 'entrenar' los scalers X e Y
-    num_explanation_samples = 200; % Muestras para 'entrenar' el modelo LIME
+    num_synthetic_samples = 1000; % Muestras para 'entrenar' los scalers X e Y
+    num_explanation_samples = 1000; % Muestras para 'entrenar' el modelo LIME
     
     kernel_width = 0.75 * sqrt(N_features); 
     

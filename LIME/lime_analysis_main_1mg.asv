@@ -1,7 +1,9 @@
 %% --- Archivo: lime_analysis_main_1mg.m ---
 %
-% SCRIPT PRINCIPAL PARA EL ANÁLISIS DE INTERPRETABILIDAD (LIME)
-% para el "Sistema 3" (MPC de 1-MG).
+% SCRIPT DE CÓMPUTO LIME (Método 2)
+%
+% ** MODIFICACIÓN: Añadida 'K_GLOBAL_TARGET' al comando 'save'
+%   para que el script de ploteo pueda calcular el formato de fecha/hora.
 %
 %--------------------------------------------------------------------------
 close all; 
@@ -9,16 +11,19 @@ clear;
 clc;
 
 % --- Configuración del Análisis ---
-% K_GLOBAL_TARGET: El instante 'k' de la simulación (1-based, 60s)
-% Debe ser un múltiplo de 1800 (30 min) para coincidir con una decisión del MPC.
+% (Para la primera ejecución)
 K_GLOBAL_TARGET = 3601; % k=3601 es el paso 120 del MPC (30*120 + 1)
-NUM_EXECUTIONS = 5;     % Número de ejecuciones para el análisis de estabilidad
+NUM_EXECUTIONS = 30;     
+
+% (Para la segunda ejecución, comente la línea 12 y descomente la 15)
+% K_GLOBAL_TARGET = 8641; % k=8641 es el paso 288 del MPC
 % ----------------------------------
 
 fprintf('--- INICIANDO ANÁLISIS DE INTERPRETABILIDAD (LIME 1-MG) ---\n');
-addpath(genpath(pwd)); % Asegura que todas las sub-funciones estén visibles
+fprintf('--- K_TARGET = %d, RUNS = %d ---\n', K_GLOBAL_TARGET, NUM_EXECUTIONS);
+addpath(genpath(pwd)); 
 
-%% --- PASO 1: Reconstruir el estado del sistema en K_GLOBAL_TARGET ---
+%% --- PASO 1: Reconstruir el estado del sistema ---
 fprintf('--- PASO 1: Reconstruyendo estado del sistema para K = %d ---\n', K_GLOBAL_TARGET);
 [estado, params] = reconstruct_state_matlab_1mg(K_GLOBAL_TARGET);
 
@@ -33,10 +38,7 @@ fprintf('Decisión real de bombeo (Q_p): %.4f [L/s]\n', estado.Q_p_real);
 
 %% --- PASO 2: Compilar el Controlador MPC ---
 fprintf('\n--- PASO 2: Compilando el controlador MPC (YALMIP 1-MG) ---\n');
-% Cargamos los parámetros de simulación (1-MG)
 mg = params.mg; 
-
-% Compilamos el controlador MPC (versión 1-MG)
 controller_obj = get_compiled_mpc_controller_1mg(mg);
 fprintf('Controlador 1-MG compilado y listo en memoria.\n');
 
@@ -52,10 +54,15 @@ tic; % Iniciar temporizador
 total_time = toc;
 fprintf('\nAnálisis LIME completado. Tiempo total: %.2f segundos.\n', total_time);
 
-%% --- PASO 4: Generar gráficos de estabilidad y ranking ---
-fprintf('\n--- PASO 4: Generando gráficos de estabilidad y ranking ---\n');
+%% --- PASO 4: Guardar Resultados (Método 2) ---
+fprintf('\n--- PASO 4: Guardando resultados en archivo .mat ---\n');
+k_target_str = num2str(K_GLOBAL_TARGET);
+filename_out = sprintf('lime_results_k%s_%druns.mat', k_target_str, NUM_EXECUTIONS);
 
-% Usamos el plotter genérico del Sistema 1
-plot_stability_results(all_explanations, feature_names, NUM_EXECUTIONS);
+% --- INICIO DE MODIFICACIÓN ---
+% Añadido 'K_GLOBAL_TARGET' a la lista de guardado
+save(filename_out, 'all_explanations', 'feature_names', 'NUM_EXECUTIONS', 'estado', 'params', 'K_GLOBAL_TARGET');
+% --- FIN DE MODIFICACIÓN ---
 
-fprintf('\n--- ANÁLISIS 1-MG COMPLETO. Gráficos guardados en "Graficos_LIME" ---\n');
+fprintf('Resultados de cómputo guardados en: %s\n', filename_out);
+fprintf('\n--- ANÁLISIS 1-MG (K=%d) COMPLETADO ---\n', K_GLOBAL_TARGET);
